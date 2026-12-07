@@ -7,8 +7,9 @@ No cloud. No AI provider account. Your questions never leave the device.
 
 On iPhone and iPad it runs smaller open models. This page is mostly about the
 Mac: gpt-oss-20b, the largest model Viper runs, and the harness around it.
-Since 1.5.37 there is also **Qwen Light Pack**, two small models that answer
-about Viper on a phone (see [Viper 1.5.37](#in-testflight-viper-1537)).
+Since 1.5.37 there is also **Qwen Light Pack**, three small models (a core
+that writes the answer, a reranker and an embedder) that answer about Viper on
+a phone (see [Viper 1.5.37](#in-testflight-viper-1537)).
 
 It knows Viper. Ask how keys work, how to move to a new phone, what TON Drop
 does — it answers from Viper's own guides and shows where the answer came from.
@@ -130,8 +131,8 @@ What is Viper's own is the engineering for one app, on macOS and iOS:
   the app; a test checks that the scores match LangChain's to the fifth
   decimal. LangChain itself does not run in the app: it is a Python library.
 - **The answer:** the model answers from the pages it gets and names the page
-  it used; the app turns that into **Sources**. In Qwen Light Pack a reranker
-  picks the page first.
+  it used; the app turns that into **Sources**. In Qwen Light Pack an embedder
+  adds pages found by meaning, and a reranker picks the page first.
 - **The actions:** message, event and note, always as a draft you confirm.
 - **The checks in code** and **the tests** that decide what ships.
 
@@ -163,14 +164,14 @@ where we build and measure, and the Swift app, which is what you run.
 | Where it runs | MacBook Pro, M5 Pro, 24 GB, macOS 26.5; Python 3.12 | iPhone and iPad (iOS 17 or later); Mac with Apple silicon, as the iPad app on macOS |
 | Search over the guides | LangChain: `BM25Retriever` (langchain-community 0.4.2, on rank-bm25 0.2.2) | The same BM25, rewritten in Swift (Viper's own code) |
 | gpt-oss-20b | mlx-lm 0.32.2; LangChain talks to it through langchain-openai 1.8.5 | mlx-swift-lm 3.31.4 on mlx-swift 0.31.6; Mac only (24 GB) |
-| Qwen Light Pack | mlx-lm 0.32.2 (mlx 0.32.5), the same two models | mlx-swift-lm, on iPhone, iPad and Mac |
+| Qwen Light Pack | mlx-lm 0.32.2 (mlx 0.32.5), the same models | mlx-swift-lm, on iPhone, iPad and Mac |
 | Network at question time | None | None |
 
 ### Inference: what runs the models
 
 - **[mlx-swift-lm](https://github.com/ml-explore/mlx-swift-lm)** (Apple's MLX
   team, 3.31.4, on [mlx-swift](https://github.com/ml-explore/mlx-swift)
-  0.31.6) runs gpt-oss-20b, both models of Qwen Light Pack and every other
+  0.31.6) runs gpt-oss-20b, the three models of Qwen Light Pack and every other
   small model in the list below, on the device's GPU through Metal. Tokenizers
   and chat templates come from Hugging Face's
   [swift-transformers](https://github.com/huggingface/swift-transformers) 1.3.4
@@ -208,8 +209,9 @@ as of 1.5.37:
 | Qwen3.5 0.8B | Qwen (Alibaba) | [mlx-community/Qwen3.5-0.8B-4bit](https://huggingface.co/mlx-community/Qwen3.5-0.8B-4bit) | `da28692` |
 | Qwen3 1.7B | Qwen (Alibaba) | [mlx-community/Qwen3-1.7B-4bit](https://huggingface.co/mlx-community/Qwen3-1.7B-4bit) | `3b1b176` |
 | MedPsy 1.7B | Tether AI Research (QVAC) | [viperfoundation/MedPsy-1.7B-MLX-4bit](https://huggingface.co/viperfoundation/MedPsy-1.7B-MLX-4bit) | `6c5f945` |
-| Qwen Light Pack: generator | Qwen (Alibaba) | [mlx-community/Qwen3-0.6B-4bit](https://huggingface.co/mlx-community/Qwen3-0.6B-4bit) | `73e3e38` |
+| Qwen Light Pack: core | Qwen (Alibaba) | [mlx-community/Qwen3-0.6B-4bit](https://huggingface.co/mlx-community/Qwen3-0.6B-4bit) | `73e3e38` |
 | Qwen Light Pack: reranker | Qwen (Alibaba) | [mlx-community/Qwen3-Reranker-0.6B-mxfp8](https://huggingface.co/mlx-community/Qwen3-Reranker-0.6B-mxfp8) | `a82f9f1` |
+| Qwen Light Pack: embedder | Qwen (Alibaba) | [mlx-community/Qwen3-Embedding-0.6B-8bit](https://huggingface.co/mlx-community/Qwen3-Embedding-0.6B-8bit) | `407ad23` |
 | SmolLM3 3B | Hugging Face | [mlx-community/SmolLM3-3B-4bit](https://huggingface.co/mlx-community/SmolLM3-3B-4bit) | `d3a7e05` |
 | Qwen3.5 2B | Qwen (Alibaba) | [mlx-community/Qwen3.5-2B-4bit](https://huggingface.co/mlx-community/Qwen3.5-2B-4bit) | `674aaa7` |
 | Granite 4.0 Micro | IBM | [mlx-community/granite-4.0-h-micro-4bit](https://huggingface.co/mlx-community/granite-4.0-h-micro-4bit) | `0a29e17` |
@@ -324,18 +326,23 @@ Viper*. The Pro answer comes from the *Viper Pro* guide, with the price the App
 Store shows on this Mac (449 RUB). In the app's log on an M5 Pro, the model
 loads in about 2 s and answers in 7–12 s.
 
-#### Qwen Light Pack: two small models instead of one big one
+#### Qwen Light Pack: three small models instead of one big one
 
 gpt-oss-20b needs a Mac with 24 GB. Qwen Light Pack is meant for a phone: about
-1 GB to download, two open models that work as a pair:
+1.6 GB to download, three open models of 0.6B each that work together. In
+TestFlight 1.5.37 (build 398) the pack is a **core**, a **reranker** and an
+**embedder**:
 
-1. The same BM25 search picks the 8 best guide pages.
-2. **Qwen3-Reranker-0.6B** (MXFP8, 0.6 GB) reads each page next to the
+1. The same BM25 search picks the 8 best guide pages by their words.
+2. **Qwen3-Embedding-0.6B** (8-bit, 0.6 GB), the embedder, adds pages that are
+   close to the question in meaning, not only in words. It is loaded only while
+   it works, so the phone never holds all three models at once.
+3. **Qwen3-Reranker-0.6B** (MXFP8, 0.6 GB) reads each page next to the
    question and scores how well it answers it. Your own notes and About Viper
    are candidates too; About Viper is used only when no guide page fits.
-3. If nothing scores high enough, it says the guides do not cover it, instead
+4. If nothing scores high enough, it says the guides do not cover it, instead
    of guessing.
-4. **Qwen3-0.6B** (4-bit, 0.35 GB) retells the best one to three pages of that
+5. **Qwen3-0.6B** (4-bit, 0.35 GB), the core, retells the best one to three pages of that
    guide in one short answer. The app, not the model, names the source.
 
 It answers in well under a second on a Mac. Before it picks a page, it decides
@@ -558,7 +565,7 @@ answer from that chat:
   *Our answer:* agreed, it goes to the backlog. For now the AI has no direct
   access to your chats: it sees only what you paste or forward into AI Chat
   yourself to have it looked at.
-- **One small model is not enough.** Users tasks differ, and one relatively
+- **One small model is not enough.** Users' tasks differ, and one relatively
   small universal model will not cover them all, whatever the harness.
   *Our answer:* with training you teach a model, it gets dumber, and then you
   win back what it lost. What a harness can do for small models is still an
